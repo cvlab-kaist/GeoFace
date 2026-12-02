@@ -1,0 +1,67 @@
+# Paths are relative to this file. One reference + six RGB targets + one UV stream.
+# batch_size is per process; use gradient_accumulation_steps for a larger effective batch.
+pretrained_model_name_or_path: ../weights/stable-diffusion-2-1-base
+nframe: 7
+image_size: 512
+gradient_accumulation_steps: 1
+gradient_checkpointing: true
+dataloader_num_workers: 8
+max_train_steps: 50000
+checkpointing_steps: 2000
+rescale_betas_zero_snr: true
+beta_schedule: snr_rescale
+snr_rescale: 4
+adaptive_betas: false
+dyn_scheduler: false
+seed: 42
+camera_longest_side: 5.0
+normalize_extrinsic: true
+normalize_t: false
+fourier_embedding: false
+fourier_embed_dim: 18
+model_cfg:
+  uvmap: true
+  cfg_training_rate: 0.1
+  coords_cfg: null
+  enable_depth: false
+  priors3d: false
+  align_depth: false
+  prior_type: 3dpe
+  coord_dim: 0
+  depth_mid_times: null
+  coord_encoder: null
+  coord_dropout: null
+  coord_downsample_type: null
+  depth_freq: null
+  additional_in_channels: 7
+  use_rope: false
+  no_text_cross_attn: true
+  qk_norm: true
+  domain_dict:
+    others: 0
+  class_embed_type: zero_init
+  num_class_embeds: 1
+opt_cfg:
+  learning_rate: 5.0e-05
+  lr_scheduler: constant_with_warmup
+  lr_warmup_steps: 500
+  adam_beta1: 0.9
+  adam_beta2: 0.999
+  adam_weight_decay: 0.01
+  adam_epsilon: 1.0e-08
+  max_grad_norm: 1.0
+template_path: ../assets/flame/flame_template_face_uv_position_map_512.npy
+train_manifest: ../data/train.jsonl
+output_dir: ../outputs/geoface
+num_targets: 6
+batch_size: 1
+mixed_precision: bf16
+alignment_layers:
+- 10
+alignment_threshold: 0.035
+alignment_temperature: 0.07
+uv_to_rgb_weight: 0.02
+rgb_to_uv_weight: 0.02
+geometry_loss_weight: 1.0
+
+mesh_topology_path: ../assets/flame/face_topology.npz

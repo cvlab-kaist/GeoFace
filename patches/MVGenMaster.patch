@@ -1,0 +1,122 @@
+--- a/my_diffusers/models/attention_processor.py
++++ b/my_diffusers/models/attention_processor.py
+@@ -1,3 +1,4 @@
++# GeoFace: multiview/geometry adaptations based on MVGenMaster; original notices retained.
+ # Copyright 2024 The HuggingFace Team. All rights reserved.
+ #
+ # Licensed under the Apache License, Version 2.0 (the "License");
+@@ -1364,6 +1365,10 @@
+     def __init__(self):
+         if not hasattr(F, "scaled_dot_product_attention"):
+             raise ImportError("AttnProcessor2_0 requires PyTorch 2.0, to use it, please upgrade PyTorch to 2.0.")
++        # CAMEO-style Q/K cache (disabled by default)
++        self.cache_attn = False
++        self.cache_qk   = False
++        self.cache: dict = {'attn': [], 'q': [], 'k': []}
+ 
+     def __call__(
+             self,
+@@ -1443,6 +1448,16 @@
+             query = attn.norm_q(query)
+         if attn.norm_k is not None:
+             key = attn.norm_k(key)
++
++        # Preserve autograd for alignment supervision; visualization should run under no_grad.
++        # CAMEO-style Q/K cache — only for full-attention layers (cross-frame)
++        if full_attention and self.cache_qk:
++            self.cache['q'].append(query)
++            self.cache['k'].append(key)
++        elif full_attention and self.cache_attn:
++            import math as _math
++            _scale = 1.0 / _math.sqrt(query.shape[-1])
++            self.cache['attn'].append(query @ key.transpose(-2, -1) * _scale)
+ 
+         # Apply RoPE if needed
+         if image_rotary_emb is not None and query.shape[2] == key.shape[2]:
+--- a/my_diffusers/pipelines/stable_diffusion/pipeline_stable_diffusion_multiview.py
++++ b/my_diffusers/pipelines/stable_diffusion/pipeline_stable_diffusion_multiview.py
+@@ -1,3 +1,4 @@
++# GeoFace: multiview/geometry adaptations based on MVGenMaster; original notices retained.
+ # Copyright 2024 The HuggingFace Team. All rights reserved.
+ #
+ # Licensed under the Apache License, Version 2.0 (the "License");
+@@ -788,7 +789,6 @@
+     @replace_example_docstring(EXAMPLE_DOC_STRING)
+     def __call__(
+             self,
+-            # prompt: Union[str, List[str]] = None,
+             images: PipelineImageInput = None,
+             nframe: Optional[int] = 8,
+             cond_num: Optional[int] = 1,
+@@ -957,7 +957,7 @@
+         device = self._execution_device
+         dtype = torch.float32
+ 
+-        # 3. Encode input prompt
++        # Configure optional LoRA scaling.
+         lora_scale = (
+             self.cross_attention_kwargs.get("scale", None) if self.cross_attention_kwargs is not None else None
+         )
+@@ -970,12 +970,33 @@
+             camera_embedding = get_camera_embedding(intrinsics, extrinsics,
+                                                     batch_size, nframe, height, width,
+                                                     config=kwargs['config']).to(device=device)
+-        ### build masks (random visible frames), valid:0, mask:1 ###
++        # Reference mask = 0; generated RGB mask = 1.
+         masks = torch.ones((batch_size, nframe, 1, height, width), device=device, dtype=dtype)
+         latent_masks = torch.ones((batch_size, nframe, 1, height // self.vae_scale_factor, width // self.vae_scale_factor),
+                                   device=device, dtype=dtype)
+         masks[:, :cond_num] = 0
+         latent_masks[:, :cond_num] = 0
++
++        ### UV map frame injection (uvmap: true in model_cfg) ###
++        if kwargs['config'].model_cfg.get("uvmap", False):
++            # Append UV mask = 0.5 (tells model this is UV frame, generated from pure noise)
++            uv_mask = torch.full((batch_size, 1, 1, height, width), 0.5, device=device, dtype=dtype)
++            masks = torch.cat([masks, uv_mask], dim=1)
++
++            # Append camera embedding for UV frame
++            if camera_embedding is not None:
++                _uv_ray_token = getattr(self.unet, "uv_ray_token", None)
++                if _uv_ray_token is not None:
++                    uv_cam_emb = _uv_ray_token(batch_size, height, width, dtype, device)  # [B, 1, c_cam, H, W]
++                else:
++                    identity_ext = torch.eye(4, device=device, dtype=torch.float32).unsqueeze(0).expand(batch_size, -1, -1).contiguous()
++                    ref_k = intrinsics[::nframe].to(device)  # [B, 3, 3]
++                    uv_cam_emb = get_camera_embedding(
++                        ref_k, identity_ext, batch_size, 1, height, width, config=kwargs['config']
++                    ).to(dtype=dtype)  # [B, 1, C_cam, H, W]
++                camera_embedding = torch.cat([camera_embedding, uv_cam_emb], dim=1)
++
++            nframe = nframe + 1  # UV frame included; prepare_latents will allocate noise for it too
+ 
+         ### image latents ###
+         # images:[f,3,h,w]
+@@ -1002,9 +1023,7 @@
+                 depth[:, cond_num:] = 0
+                 add_inputs = torch.cat([add_inputs, depth], dim=2)
+ 
+-        # For classifier free guidance, we need to do two forward passes.
+-        # Here we concatenate the unconditional and text embeddings into a single batch
+-        # to avoid doing two forward passes
++        # Evaluate camera-unconditioned and camera-conditioned CFG branches in one batch.
+         if self.do_classifier_free_guidance:
+             if camera_embedding is None:
+                 negative_inputs = masks
+@@ -1054,7 +1073,7 @@
+         )
+         latents = torch.cat([image_latents[:, :cond_num], latents], dim=1)
+ 
+-        # 6. Prepare extra step kwargs. TODO: Logic should ideally just be moved out of the pipeline
++        # Prepare scheduler step arguments.
+         extra_step_kwargs = self.prepare_extra_step_kwargs(generator, eta)
+ 
+         # 6.1 Add image embeds for IP-Adapter
+@@ -1157,7 +1176,6 @@
+                 image_ = self.vae.decode(latents[i * sub_size:(i + 1) * sub_size] / self.vae.config.scaling_factor, return_dict=False, generator=generator)[0]
+                 image.append(image_)
+             image = torch.cat(image, dim=0)
+-            # image = self.vae.decode(latents / self.vae.config.scaling_factor, return_dict=False, generator=generator)[0]
+         else:
+             image = latents
+         has_nsfw_concept = None

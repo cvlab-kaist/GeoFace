@@ -1,0 +1,28 @@
+{
+  "MVGenMaster": {
+    "url": "https://github.com/ewrfcas/MVGenMaster.git",
+    "commit": "23ea32ee161c13bed3bca5127de6f5cb001489f5",
+    "patch": "patches/MVGenMaster.patch",
+    "patched_sha256": {
+      "my_diffusers/models/attention_processor.py": "16039795036afce37cfaa4065c85dbbf0be9a69c6f7df01b5bfdf04b4ceaebb9",
+      "my_diffusers/pipelines/stable_diffusion/pipeline_stable_diffusion_multiview.py": "390b1ae64bc30fb3f8a4d215b22c6acd4594b978949827fbdea8526418a47f68"
+    }
+  },
+  "CAMEO": {
+    "url": "https://github.com/cvlab-kaist/CAMEO.git",
+    "commit": "2d12e22c6be1ec7b34a26625c7f2414a16fe7cfb",
+    "patch": "patches/CAMEO.patch",
+    "patched_sha256": {
+      "src/distill_utils/attn_logit_head.py": "c0212b99d9b5a228c19c8d5449bcbb8191f487382e0fc20ec7e7cfa40d88260a"
+    }
+  },
+  "VGGTFace": {
+    "url": "https://github.com/grignarder/vggtface.git",
+    "commit": "1faabe8c6f3681ba776c3db830e5a3710a990d42",
+    "patch": "patches/VGGTFace.patch",
+    "patched_sha256": {
+      "reconstruct_mesh_utils.py": "647921568878c3cf21548e657e9b3d1dcb654e1c9d51588730ecf29a623e8749",
+      "third_party/vggt/dependency/np_to_pycolmap.py": "53f58b5c176aa1a1c40f4371c54b82689b6e567a98db652da1bbb8f87bd86d49"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+# Install in a separate reconstruction environment, alongside Pixel3DMM's dependencies.
+numpy>=1.26,<3
+torch>=2.5,<2.6
+torchvision>=0.20,<0.21
+open3d
+opencv-python
+pycolmap
+scipy
+scikit-learn
+pandas
+matplotlib
+tqdm
+# facer, largesteps and Pixel3DMM must be installed from their upstream projects.
+Pillow>=10
+# Optional portrait matting: external RVM MobileNetV3 source and weights (docs/matting.md).

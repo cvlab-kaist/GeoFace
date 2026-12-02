@@ -1,0 +1,60 @@
+--- a/reconstruct_mesh_utils.py
++++ b/reconstruct_mesh_utils.py
+@@ -1,11 +1,10 @@
+ import numpy as np
+ import torch
+ import open3d as o3d
+-from utils import umeyama
++from geoface_vggtface.utils import umeyama
+ from tqdm import trange, tqdm
+ from sklearn.neighbors import NearestNeighbors
+ import pandas as pd
+-from pytorch3d.ops import knn_points
+ 
+ device = "cuda"
+     
+--- a/third_party/vggt/dependency/np_to_pycolmap.py
++++ b/third_party/vggt/dependency/np_to_pycolmap.py
+@@ -69,9 +69,9 @@
+             # cur_update_num = np.sum(update_mask)
+             reproj_mask += update_mask * cur_valid_mask * cur_masks
+             fill_mask += update_mask * cur_valid_mask
+-            
++
+             cur_reproj_error += 2
+-    
++
+     reproj_mask = reproj_mask > 0
+ 
+     if masks is not None and reproj_mask is not None:
+@@ -120,8 +120,11 @@
+             pycolmap.Rotation3d(extrinsics[fidx][:3, :3]), extrinsics[fidx][:3, 3]
+         )  # Rot and Trans
+ 
++        # pycolmap >= 4 renamed the constructor field from ``id`` to
++        # ``image_id``.  Keep this compatible with both the current VGGT
++        # code path and the installed pycolmap API.
+         image = pycolmap.Image(
+-            id=fidx + 1, name=f"image_{fidx + 1}", camera_id=camera.camera_id, cam_from_world=cam_from_world
++            image_id=fidx + 1, name=f"image_{fidx + 1}", camera_id=camera.camera_id, cam_from_world=cam_from_world
+         )
+ 
+         points2D_list = []
+@@ -265,7 +268,7 @@
+         )  # Rot and Trans
+ 
+         image = pycolmap.Image(
+-            id=fidx + 1, name=f"image_{fidx + 1}", camera_id=camera.camera_id, cam_from_world=cam_from_world
++            image_id=fidx + 1, name=f"image_{fidx + 1}", camera_id=camera.camera_id, cam_from_world=cam_from_world
+         )
+ 
+         points2D_list = []
+@@ -415,7 +418,7 @@
+         )  # Rot and Trans
+ 
+         image = pycolmap.Image(
+-            id=fidx + 1, name=f"image_{fidx + 1}", camera_id=camera.camera_id, cam_from_world=cam_from_world
++            image_id=fidx + 1, name=f"image_{fidx + 1}", camera_id=camera.camera_id, cam_from_world=cam_from_world
+         )
+ 
+         points2D_list = []

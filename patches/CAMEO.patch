@@ -1,0 +1,39 @@
+--- a/src/distill_utils/attn_logit_head.py
++++ b/src/distill_utils/attn_logit_head.py
+@@ -368,3 +368,36 @@
+ #         # softmax
+ #         x = super().forward(x, num_view)
+ #         return x
++
++
++class ArgmaxOneHotPerView(nn.Module):
++    """Per-view argmax one-hot.
++
++    For each query token and each key view independently, picks the best-matching
++    key position within that view.  Views where all values are -inf (no valid
++    correspondence) are zeroed out so they don't contribute to cross-entropy.
++
++    x      : [..., F*HW]
++    Returns: [..., F*HW]  with one one-hot per (query, view) pair
++    """
++    def __init__(self, **kwargs):
++        super().__init__()
++
++    def forward(self, x, num_view=None, **kwargs):
++        if num_view is None:
++            idx = torch.argmax(x, dim=-1, keepdim=True)
++            return torch.zeros_like(x).scatter_(-1, idx, 1.0)
++
++        K  = x.shape[-1]
++        HW = K // num_view
++        shape = x.shape
++
++        x_view = x.reshape(*shape[:-1], num_view, HW)          # [..., F, HW]
++        idx    = torch.argmax(x_view, dim=-1, keepdim=True)    # [..., F, 1]
++        onehot = torch.zeros_like(x_view).scatter_(-1, idx, 1.0)
++
++        # zero out views with no valid correspondence (all -inf)
++        valid  = torch.isfinite(x_view).any(dim=-1, keepdim=True)  # [..., F, 1]
++        onehot = onehot * valid.float()
++
++        return onehot.reshape(*shape)
