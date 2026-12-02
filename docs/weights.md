@@ -20,7 +20,17 @@ assets/flame/
 
 Diffusion weights include the trained UV ray token. `manifest.json` records their SHA-256 and format. Use this directory as `--checkpoint` and the full geometry VAE directory as `--geometry-vae`. Obtain the base model and licensed template from their original providers; the GeoFace weight package does not include either.
 
-Model files are installed separately from source code. Use a compatible GeoFace weight package or export existing research checkpoints with the commands below.
+## Download pretrained weights
+
+The pretrained Ours 50K diffusion model and geometry VAE are hosted at [cyjcyj91/GeoFace](https://huggingface.co/cyjcyj91/GeoFace). From the GeoFace repository root:
+
+```bash
+hf download cyjcyj91/GeoFace --local-dir weights
+```
+
+Use a recent Hugging Face CLI (`hf`). If the inference environment has an older `huggingface_hub` package, run the download in a separate CLI environment to preserve the pinned inference dependencies. The downloaded files can be used from any environment.
+
+The repository includes `checksums.json` with SHA-256 hashes. This download provides the two GeoFace model directories shown above; it does not include the Stable Diffusion base model or FLAME assets. For custom training checkpoints, use the export commands below.
 
 ## Export existing research checkpoints
 

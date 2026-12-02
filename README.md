@@ -55,7 +55,13 @@ Run commands from this repository root. See [external dependencies](docs/depende
 
 Obtain the Stable Diffusion 2.1 base model under its original terms and place its diffusers-format directory at `weights/stable-diffusion-2-1-base/`. Obtain the licensed FLAME-derived template assets separately. Place the matching, canonical, face-only float32 XYZ template at `assets/flame/flame_template_face_uv_position_map_512.npy`. Do not substitute a UV color visualization for this array.
 
-The GeoFace diffusion weights and the separately trained geometry VAE are required for pretrained inference. This repository does not currently supply download links for those weights. A standard RGB VAE cannot replace the geometry decoder for producing XYZ values. See [model packaging and checkpoint export](docs/weights.md), and prepare the licensed [mesh topology](docs/mesh.md) before full geometry inference.
+The GeoFace diffusion weights and the separately trained geometry VAE are available from [cyjcyj91/GeoFace on Hugging Face](https://huggingface.co/cyjcyj91/GeoFace). Download them from this repository root:
+
+```bash
+hf download cyjcyj91/GeoFace --local-dir weights
+```
+
+This installs `weights/geoface-checkpoint-50000/` and `weights/geometry-vae/`. The Stable Diffusion base model and FLAME assets must still be obtained separately. A standard RGB VAE cannot replace the geometry decoder for producing XYZ values. See [model packaging and checkpoint export](docs/weights.md), and prepare the licensed [mesh topology](docs/mesh.md) before full geometry inference.
 
 ## 1. Multiview images → UV position maps
 
@@ -102,7 +108,7 @@ Supply a reference image and desired reference/target cameras in the same canoni
 ```bash
 CUDA_VISIBLE_DEVICES=0 python inference.py \
   --config configs/geoface.yaml \
-  --checkpoint outputs/geoface/checkpoint-50000 \
+  --checkpoint weights/geoface-checkpoint-50000 \
   --reference-image data/processed/sample001/images/C25_f010.png \
   --reference-view C25_f010 \
   --cameras data/processed/sample001/cameras.json \

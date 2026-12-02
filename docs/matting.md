@@ -39,7 +39,7 @@ Apply matting to the prepared face crop, then pass the composite to the inferenc
 CUDA_VISIBLE_DEVICES=0 bash examples/inference_in_the_wild.sh \
   data/wild/matted/images/reference.png \
   data/wild/person001/cameras.json \
-  weights/geoface/checkpoint-50000 \
+  weights/geoface-checkpoint-50000 \
   outputs/wild/person001 \
   yaw_m60 yaw_m40 yaw_m20 yaw_p20 yaw_p40 yaw_p60
 ```
